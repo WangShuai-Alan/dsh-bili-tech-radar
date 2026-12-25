@@ -8,6 +8,9 @@ window.__ModuleLoader__.load({
     const NS = 'biliTechRadar'
     const CHANNEL = '/bili-tech-radar'
     const STORE_KEY = 'dsh-bili-tech-radar:prefs:v1'
+    const MIN_WIDTH = 264
+    const MIN_HEIGHT = 150
+    const VIEWPORT_MARGIN = 8
 
     const DICT_ZH = {
       title: 'B 站科技雷达',
@@ -44,6 +47,13 @@ window.__ModuleLoader__.load({
       expand: '展开科技雷达',
       openRadar: '打开科技雷达',
       dragTitle: '按住空白处拖动',
+      resize: '拖动四角可调整大小',
+      resizeCorner: '{corner}角：拖动或方向键调整大小，按住 Shift 加速',
+      cornerNw: '左上',
+      cornerNe: '右上',
+      cornerSw: '左下',
+      cornerSe: '右下',
+      sizeNow: '窗口大小 {w} × {h}',
       openExternal: '在浏览器中打开视频',
       freshBatch: '{n} 条新推荐已送达',
       views: '{n} 播放',
@@ -84,6 +94,13 @@ window.__ModuleLoader__.load({
       expand: 'Expand tech radar',
       openRadar: 'Open Tech Radar',
       dragTitle: 'Drag by holding here',
+      resize: 'Drag a corner to resize',
+      resizeCorner: '{corner} corner: drag or use arrow keys to resize (Shift for larger steps)',
+      cornerNw: 'Top left',
+      cornerNe: 'Top right',
+      cornerSw: 'Bottom left',
+      cornerSe: 'Bottom right',
+      sizeNow: 'Window size {w} × {h}',
       openExternal: 'Open video in browser',
       freshBatch: '{n} new picks arrived',
       views: '{n} views',
@@ -692,6 +709,46 @@ window.__ModuleLoader__.load({
   }
   .btr-pill.is-docked, .btr-launcher { right: 8px; bottom: 8px; }
 }
+
+/* Window-style corner resizing. The inset header/footer leave the corner
+   hit zones clear of the real buttons on the top-right and bottom-right. */
+.btr-head { padding: 4px 14px 4px 8px; }
+.btr-footer { padding-right: 8px; }
+.btr-card.is-resizing { user-select: none; }
+.btr-resize {
+  position: absolute;
+  z-index: 5;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  touch-action: none;
+}
+.btr-resize::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border: 0 solid var(--dsw-alias-label-secondary);
+  opacity: .55;
+  transition: opacity .15s ease, border-color .15s ease;
+}
+.btr-resize:hover::after { opacity: 1; border-color: var(--dsw-alias-brand-primary); }
+.btr-resize:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: -2px; border-radius: 4px; }
+.btr-resize:focus-visible::after { opacity: 1; border-color: var(--dsw-alias-brand-primary); }
+.btr-resize-nw { left: 0; top: 0; cursor: nwse-resize; }
+.btr-resize-nw::after { left: 3px; top: 3px; border-left-width: 2px; border-top-width: 2px; border-top-left-radius: 2px; }
+.btr-resize-ne { right: 0; top: 0; cursor: nesw-resize; }
+.btr-resize-ne::after { right: 3px; top: 3px; border-right-width: 2px; border-top-width: 2px; border-top-right-radius: 2px; }
+.btr-resize-sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.btr-resize-sw::after { left: 3px; bottom: 3px; border-left-width: 2px; border-bottom-width: 2px; border-bottom-left-radius: 2px; }
+.btr-resize-se { right: 0; bottom: 0; cursor: nwse-resize; }
+.btr-resize-se::after { right: 3px; bottom: 3px; border-right-width: 2px; border-bottom-width: 2px; border-bottom-right-radius: 2px; }
+@media (prefers-reduced-motion: reduce) { .btr-resize::after { transition: none; } }
 `
 
     const openRequests = new Set()
@@ -796,7 +853,7 @@ window.__ModuleLoader__.load({
     }
 
     function readPrefs() {
-      const fallback = { mode: 'open', pos: null }
+      const fallback = { mode: 'open', pos: null, size: null }
       try {
         const raw = window.localStorage.getItem(STORE_KEY)
         if (!raw) return fallback
@@ -807,7 +864,14 @@ window.__ModuleLoader__.load({
         const pos = position && Number.isFinite(position.x) && Number.isFinite(position.y)
           ? { x: Math.round(position.x), y: Math.round(position.y) }
           : null
-        return { mode, pos }
+        const dimensions = parsed.size
+        const size = dimensions && Number.isFinite(dimensions.width) && Number.isFinite(dimensions.height)
+          ? {
+              width: Math.max(120, Math.round(dimensions.width)),
+              height: Math.max(80, Math.round(dimensions.height)),
+            }
+          : null
+        return { mode, pos, size }
       } catch (error) {
         return fallback
       }
@@ -819,13 +883,61 @@ window.__ModuleLoader__.load({
 
     function clampPosition(point, width, height) {
       return {
-        x: Math.round(clamp(point.x, 8, window.innerWidth - width - 8)),
-        y: Math.round(clamp(point.y, 8, window.innerHeight - height - 8)),
+        x: Math.round(clamp(point.x, VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN)),
+        y: Math.round(clamp(point.y, VIEWPORT_MARGIN, window.innerHeight - height - VIEWPORT_MARGIN)),
       }
     }
 
     function positionStyle(pos) {
       return pos ? { left: pos.x + 'px', top: pos.y + 'px', right: 'auto', bottom: 'auto' } : undefined
+    }
+
+    function windowStyle(pos, size) {
+      const style = { ...(positionStyle(pos) || {}) }
+      if (size) {
+        style.width = Math.round(size.width) + 'px'
+        style.height = Math.round(size.height) + 'px'
+      }
+      return Object.keys(style).length > 0 ? style : undefined
+    }
+
+    function resizeGeometry(start, corner, dx, dy) {
+      const margin = VIEWPORT_MARGIN
+      const viewportWidth = window.innerWidth
+      const viewportHeight = window.innerHeight
+      const maxWidth = Math.max(120, viewportWidth - 2 * margin)
+      const maxHeight = Math.max(80, viewportHeight - 2 * margin)
+      const right = start.left + start.width
+      const bottom = start.top + start.height
+      let left = start.left
+      let top = start.top
+      let width
+      let height
+
+      if (corner === 'ne' || corner === 'se') {
+        const limit = Math.max(120, Math.min(maxWidth, viewportWidth - margin - start.left))
+        width = clamp(start.width + dx, Math.min(MIN_WIDTH, limit), limit)
+      } else {
+        const limit = Math.max(120, Math.min(maxWidth, right - margin))
+        width = clamp(start.width - dx, Math.min(MIN_WIDTH, limit), limit)
+        left = right - width
+      }
+
+      if (corner === 'sw' || corner === 'se') {
+        const limit = Math.max(80, Math.min(maxHeight, viewportHeight - margin - start.top))
+        height = clamp(start.height + dy, Math.min(MIN_HEIGHT, limit), limit)
+      } else {
+        const limit = Math.max(80, Math.min(maxHeight, bottom - margin))
+        height = clamp(start.height - dy, Math.min(MIN_HEIGHT, limit), limit)
+        top = bottom - height
+      }
+
+      return {
+        x: Math.round(left),
+        y: Math.round(top),
+        width: Math.round(width),
+        height: Math.round(height),
+      }
     }
 
     function formatDuration(seconds) {
@@ -884,7 +996,9 @@ window.__ModuleLoader__.load({
       const [prefs, setPrefs] = useState(readPrefs)
       const mode = prefs.mode
       const [pos, setPos] = useState(() => (prefs.pos ? { ...prefs.pos } : null))
+      const [size, setSize] = useState(() => (prefs.size ? { ...prefs.size } : null))
       const [dragging, setDragging] = useState(false)
+      const [resizing, setResizing] = useState(false)
       const [now, setNow] = useState(() => Date.now())
       const [viewportTick, setViewportTick] = useState(0)
       const [snap, setSnap] = useState(null)
@@ -893,6 +1007,7 @@ window.__ModuleLoader__.load({
       const [tick, setTick] = useState(0)
       const [brokenCovers, setBrokenCovers] = useState([])
       const [flash, setFlash] = useState(false)
+      const [sizeNote, setSizeNote] = useState('')
 
       const aliveRef = useRef(true)
       const seqRef = useRef(0)
@@ -901,12 +1016,15 @@ window.__ModuleLoader__.load({
       const prevUpdatedRef = useRef(null)
       const cardRef = useRef(null)
       const dragRef = useRef(null)
+      const resizeRef = useRef(null)
       const posRef = useRef(pos)
+      const sizeRef = useRef(size)
       const modeRef = useRef(mode)
       const pillMainRef = useRef(null)
       const focusAfterModeRef = useRef(false)
 
       useEffect(() => { posRef.current = pos }, [pos])
+      useEffect(() => { sizeRef.current = size }, [size])
       useEffect(() => {
         modeRef.current = mode
       }, [mode])
@@ -941,6 +1059,12 @@ window.__ModuleLoader__.load({
         const timer = window.setTimeout(() => setFlash(false), 3600)
         return () => window.clearTimeout(timer)
       }, [snap && Array.isArray(snap.batch) ? snap.batch.map((video) => video.bvid).join(',') : null])
+
+      useEffect(() => {
+        if (!sizeNote) return undefined
+        const timer = window.setTimeout(() => setSizeNote(''), 2500)
+        return () => window.clearTimeout(timer)
+      }, [sizeNote])
 
       useEffect(() => {
         const updated = snap && snap.schedule ? snap.schedule.updatedAt : null
@@ -1017,18 +1141,39 @@ window.__ModuleLoader__.load({
       }, [])
 
       useEffect(() => {
-        if (mode === 'hidden' || !pos) return
+        if (mode === 'hidden' || (!pos && !size)) return
         const node = cardRef.current
         if (!node) return
         const rect = node.getBoundingClientRect()
         if (rect.width <= 0 || rect.height <= 0) return
-        const next = clampPosition(pos, rect.width, rect.height)
-        if (next.x !== pos.x || next.y !== pos.y) {
-          posRef.current = next
-          setPos(next)
-          setPrefs((previous) => ({ ...previous, pos: next }))
+        let nextPos = pos
+        let nextSize = size
+        let changed = false
+        if (nextSize) {
+          const widthLimit = Math.max(120, window.innerWidth - 2 * VIEWPORT_MARGIN)
+          const heightLimit = Math.max(80, window.innerHeight - 2 * VIEWPORT_MARGIN)
+          const width = clamp(nextSize.width, Math.min(MIN_WIDTH, widthLimit), widthLimit)
+          const height = clamp(nextSize.height, Math.min(MIN_HEIGHT, heightLimit), heightLimit)
+          if (width !== nextSize.width || height !== nextSize.height) {
+            nextSize = { width: Math.round(width), height: Math.round(height) }
+            changed = true
+          }
         }
-      }, [mode, pos, viewportTick])
+        if (nextPos) {
+          const clamped = clampPosition(nextPos, nextSize ? nextSize.width : rect.width, nextSize ? nextSize.height : rect.height)
+          if (clamped.x !== nextPos.x || clamped.y !== nextPos.y) {
+            nextPos = clamped
+            changed = true
+          }
+        }
+        if (changed) {
+          posRef.current = nextPos
+          sizeRef.current = nextSize
+          setPos(nextPos)
+          setSize(nextSize)
+          setPrefs((previous) => ({ ...previous, pos: nextPos, size: nextSize }))
+        }
+      }, [mode, pos, size, viewportTick])
 
       useEffect(() => {
         if (!dragging) return undefined
@@ -1064,11 +1209,103 @@ window.__ModuleLoader__.load({
         }
       }, [dragging])
 
+      useEffect(() => {
+        if (!resizing) return undefined
+        const onMove = (event) => {
+          const resize = resizeRef.current
+          if (!resize) return
+          if (typeof event.pointerId === 'number' && event.pointerId !== resize.pointerId) return
+          event.preventDefault()
+          const next = resizeGeometry(resize.start, resize.corner, event.clientX - resize.startX, event.clientY - resize.startY)
+          const nextPos = { x: next.x, y: next.y }
+          const nextSize = { width: next.width, height: next.height }
+          posRef.current = nextPos
+          sizeRef.current = nextSize
+          setPos(nextPos)
+          setSize(nextSize)
+        }
+        const onEnd = (event) => {
+          const resize = resizeRef.current
+          if (!resize) return
+          if (event && typeof event.pointerId === 'number' && event.pointerId !== resize.pointerId) return
+          resizeRef.current = null
+          setResizing(false)
+          setPrefs((previous) => ({
+            ...previous,
+            pos: posRef.current ? { ...posRef.current } : null,
+            size: sizeRef.current ? { ...sizeRef.current } : null,
+          }))
+        }
+        window.addEventListener('pointermove', onMove, { passive: false })
+        window.addEventListener('pointerup', onEnd)
+        window.addEventListener('pointercancel', onEnd)
+        window.addEventListener('blur', onEnd)
+        return () => {
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', onEnd)
+          window.removeEventListener('pointercancel', onEnd)
+          window.removeEventListener('blur', onEnd)
+        }
+      }, [resizing])
+
       function setMode(nextMode) {
         if (modeRef.current !== nextMode) focusAfterModeRef.current = true
         setDragging(false)
         dragRef.current = null
+        setResizing(false)
+        resizeRef.current = null
         setPrefs((previous) => ({ ...previous, mode: nextMode }))
+      }
+
+      function startResize(event, corner) {
+        if (event.button !== 0) return
+        const node = cardRef.current
+        if (!node) return
+        const rect = node.getBoundingClientRect()
+        const initialPos = { x: Math.round(rect.left), y: Math.round(rect.top) }
+        const initialSize = { width: Math.round(rect.width), height: Math.round(rect.height) }
+        // Materialize the current docked geometry so the opposite corner stays fixed.
+        posRef.current = initialPos
+        sizeRef.current = initialSize
+        setPos(initialPos)
+        setSize(initialSize)
+        resizeRef.current = {
+          corner,
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          start: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+        }
+        try { event.currentTarget.setPointerCapture?.(event.pointerId) } catch (error) { /* best-effort */ }
+        setResizing(true)
+        event.preventDefault()
+        event.stopPropagation()
+      }
+
+      function resizeByKeyboard(event, corner) {
+        const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+        const direction = directions[event.key]
+        if (!direction) return
+        const node = cardRef.current
+        if (!node) return
+        event.preventDefault()
+        event.stopPropagation()
+        const rect = node.getBoundingClientRect()
+        const step = event.shiftKey ? 24 : 8
+        const next = resizeGeometry(
+          { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+          corner,
+          direction[0] * step,
+          direction[1] * step,
+        )
+        const nextPos = { x: next.x, y: next.y }
+        const nextSize = { width: next.width, height: next.height }
+        posRef.current = nextPos
+        sizeRef.current = nextSize
+        setPos(nextPos)
+        setSize(nextSize)
+        setPrefs((previous) => ({ ...previous, pos: nextPos, size: nextSize }))
+        setSizeNote(t('sizeNow', { w: next.width, h: next.height }))
       }
 
       function startDrag(event) {
@@ -1284,12 +1521,24 @@ window.__ModuleLoader__.load({
         )
       )
 
+      const cornerNames = { nw: t('cornerNw'), ne: t('cornerNe'), sw: t('cornerSw'), se: t('cornerSe') }
+      const resizeHandles = ['nw', 'ne', 'sw', 'se'].map((corner) => h('button', {
+        key: 'resize-' + corner,
+        type: 'button',
+        className: 'btr-resize btr-resize-' + corner,
+        'data-no-drag': '',
+        title: t('resize'),
+        'aria-label': t('resizeCorner', { corner: cornerNames[corner] }),
+        onPointerDown: (event) => startResize(event, corner),
+        onKeyDown: (event) => resizeByKeyboard(event, corner),
+      }))
+
       return h('div', { className: 'btr-root' },
         h('style', null, CSS),
         h('section', {
-          className: 'btr-card' + dockClass + (flash ? ' is-fresh' : ''),
+          className: 'btr-card' + dockClass + (flash ? ' is-fresh' : '') + (resizing ? ' is-resizing' : ''),
           ref: cardRef,
-          style: positionStyle(pos),
+          style: windowStyle(pos, size),
           role: 'region',
           'aria-label': t('title'),
           tabIndex: -1,
@@ -1299,13 +1548,16 @@ window.__ModuleLoader__.load({
               ? t('nextBusy')
               : busy === 'refresh'
                 ? t('refreshBusy')
-                : flash && hasBatch
-                  ? t('freshBatch', { n: batch.length })
-                  : paused
-                    ? t('paused')
-                    : ''),
+                : sizeNote
+                  ? sizeNote
+                  : flash && hasBatch
+                    ? t('freshBatch', { n: batch.length })
+                    : paused
+                      ? t('paused')
+                      : ''),
           header,
-          body)
+          body,
+          resizeHandles)
       )
     }
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-bili-tech-radar",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Pushes three interesting Bilibili technology-project videos at a time into a tiny draggable window on a schedule.",
   "license": "MIT",
