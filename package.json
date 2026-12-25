@@ -1,0 +1,56 @@
+{
+  "name": "dsh-bili-tech-radar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pushes three interesting Bilibili technology-project videos at a time into a tiny draggable window on a schedule.",
+  "license": "MIT",
+  "author": "WangShuai-Alan",
+  "homepage": "https://github.com/WangShuai-Alan/dsh-bili-tech-radar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WangShuai-Alan/dsh-bili-tech-radar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/WangShuai-Alan/dsh-bili-tech-radar/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "bilibili",
+    "video",
+    "radar"
+  ],
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "core.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "icon.svg",
+    "LICENSE",
+    "assets"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

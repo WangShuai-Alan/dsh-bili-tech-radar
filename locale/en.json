@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bilibili Tech Radar",
+    "description": "Shows a compact Bilibili technology-project radar (about 272px wide) at the bottom-right of DSH and pushes three interesting videos at a time, every 30 minutes by default. The three videos appear as a tight list; select any row's thumbnail or title to open it. Use Next batch for another three, Refresh for a fresh pool, Pause to stop automatic pushes, or the header controls to collapse the card to a pill. Drag the header to move it; its position is remembered. Closing the card no longer occupies the bottom-right corner: back in a conversation page, a radar entry icon is available at the left of the conversation title bar (also when no session is selected); select it to open the card. Picks come from Bilibili public search results and its technology ranking—no sign-in or API key is needed. The DSH Host contacts api.bilibili.com for public video metadata and does not collect account credentials. The interval, videos per push, keywords, and view/duration/age thresholds have defaults in the plugin config. There is no dedicated settings page yet; to change them, add a config override for the bili-tech-radar row in the current profile's cordis.patch.yml (see the README). Push history is kept only for the current DSH run."
+  }
+}

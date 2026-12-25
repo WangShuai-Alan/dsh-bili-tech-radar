@@ -1,0 +1,30 @@
+- insert:
+    - id: bili-tech-radar
+      name: dsh-bili-tech-radar
+      config:
+        intervalMinutes: 30
+        minViews: 1000
+        maxAgeDays: 180
+        minDurationSeconds: 60
+        maxDurationSeconds: 2400
+        batchSize: 4
+        videosPerPush: 3
+        keywords:
+          - 开源项目
+          - GitHub项目
+          - 极客DIY
+          - 自制硬件
+          - 手搓科技
+          - 创客DIY
+          - 机器人DIY
+          - 树莓派项目
+          - ESP32项目
+          - 3D打印DIY
+          - 智能家居DIY
+          - AI开源项目
+          - 硬件改造
+          - 软件项目
+          - 独立开发项目
+          - 数码DIY
+          - 嵌入式项目
+          - 自制机器人
